@@ -4,7 +4,43 @@ const router = express.Router();
 
 const { getDatabase } = require("../config/database");
 
-// GET all authors
+/**
+ * @swagger
+ * components:
+ *   schemas:
+ *     Author:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: a1
+ *         name:
+ *           type: string
+ *           example: Chinua Achebe
+ *         birthYear:
+ *           type: integer
+ *           example: 1930
+ */
+
+/**
+ * @swagger
+ * /authors:
+ *   get:
+ *     summary: Retrieve all authors
+ *     description: Returns a list of all authors in the database.
+ *     tags: [Authors]
+ *     responses:
+ *       200:
+ *         description: Successfully retrieved all authors.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Author'
+ *       500:
+ *         description: Internal server error.
+ */
 router.get("/", async (req, res) => {
   try {
     const db = getDatabase();
@@ -30,7 +66,31 @@ router.get("/", async (req, res) => {
   }
 });
 
-// GET a single author by ID
+/**
+ * @swagger
+ * /authors/{id}:
+ *   get:
+ *     summary: Retrieve an author by ID
+ *     tags: [Authors]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The author's ID.
+ *     responses:
+ *       200:
+ *         description: Author successfully retrieved.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Author'
+ *       404:
+ *         description: Author not found.
+ *       500:
+ *         description: Internal server error.
+ */
 router.get("/:id", async (req, res) => {
   try {
     const db = getDatabase();
@@ -64,14 +124,32 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// POST - Create a new author
+/**
+ * @swagger
+ * /authors:
+ *   post:
+ *     summary: Create a new author
+ *     tags: [Authors]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Author'
+ *     responses:
+ *       201:
+ *         description: Author successfully created.
+ *       400:
+ *         description: Invalid fields or author ID already exists.
+ *       500:
+ *         description: Internal server error.
+ */
 router.post("/", async (req, res) => {
   try {
     const db = getDatabase();
 
     const { id, name, birthYear } = req.body;
 
-    // Validate required fields
     if (
       typeof id !== "string" || !id.trim() ||
       typeof name !== "string" || !name.trim() ||
@@ -85,7 +163,6 @@ router.post("/", async (req, res) => {
 
     const authorId = id.trim();
 
-    // Check for duplicate author ID
     const existingAuthor = await db.collection("authors")
       .findOne({ id: authorId });
 
@@ -114,7 +191,45 @@ router.post("/", async (req, res) => {
   }
 });
 
-// PUT - Update an existing author
+/**
+ * @swagger
+ * /authors/{id}:
+ *   put:
+ *     summary: Update an existing author
+ *     tags: [Authors]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The author's ID.
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - name
+ *               - birthYear
+ *             properties:
+ *               name:
+ *                 type: string
+ *                 example: Chinua Achebe
+ *               birthYear:
+ *                 type: integer
+ *                 example: 1930
+ *     responses:
+ *       200:
+ *         description: Author successfully updated.
+ *       400:
+ *         description: Invalid or missing author fields.
+ *       404:
+ *         description: Author not found.
+ *       500:
+ *         description: Internal server error.
+ */
 router.put("/:id", async (req, res) => {
   try {
     const db = getDatabase();
@@ -122,7 +237,6 @@ router.put("/:id", async (req, res) => {
     const { name, birthYear } = req.body;
     const authorId = req.params.id;
 
-    // Validate required fields
     if (
       typeof name !== "string" || !name.trim() ||
       !Number.isInteger(birthYear) ||
@@ -133,7 +247,6 @@ router.put("/:id", async (req, res) => {
       });
     }
 
-    // Update author
     const result = await db.collection("authors").updateOne(
       { id: authorId },
       {
@@ -144,14 +257,12 @@ router.put("/:id", async (req, res) => {
       }
     );
 
-    // Check whether the author exists
     if (result.matchedCount === 0) {
       return res.status(404).json({
         message: "Author not found"
       });
     }
 
-    // Retrieve the updated author
     const updatedAuthor = await db.collection("authors").findOne(
       { id: authorId },
       {
@@ -175,14 +286,35 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-
-// DELETE - Remove an author
+/**
+ * @swagger
+ * /authors/{id}:
+ *   delete:
+ *     summary: Delete an author
+ *     description: Deletes an author if no books reference that author.
+ *     tags: [Authors]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The author's ID.
+ *     responses:
+ *       204:
+ *         description: Author successfully deleted.
+ *       404:
+ *         description: Author not found.
+ *       409:
+ *         description: Cannot delete author because books still reference this author.
+ *       500:
+ *         description: Internal server error.
+ */
 router.delete("/:id", async (req, res) => {
   try {
     const db = getDatabase();
     const authorId = req.params.id;
 
-    // Check whether the author exists
     const author = await db.collection("authors").findOne({
       id: authorId
     });
@@ -193,7 +325,6 @@ router.delete("/:id", async (req, res) => {
       });
     }
 
-    // Check whether any books reference this author
     const existingBook = await db.collection("books").findOne({
       authorId: authorId
     });
@@ -204,7 +335,6 @@ router.delete("/:id", async (req, res) => {
       });
     }
 
-    // Delete the author
     await db.collection("authors").deleteOne({
       id: authorId
     });
@@ -219,6 +349,5 @@ router.delete("/:id", async (req, res) => {
     });
   }
 });
-
 
 module.exports = router;
